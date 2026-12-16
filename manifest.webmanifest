@@ -1,0 +1,16 @@
+{
+  "name": "Larkspur Q4 four-track cassette",
+  "short_name": "Larkspur Q4",
+  "description": "A virtual four-track cassette recorder and mixer.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a1512",
+  "theme_color": "#17352e",
+  "icons": [
+    { "src": "icons/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Larkspur Q4 four-track cassette</title>
+<meta name="description" content="A virtual four-track cassette recorder and mixer that runs in the browser.">
+<meta name="theme-color" content="#17352e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Larkspur Q4">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-tab="mix">
+<div id="app">
+  <header id="top">
+    <div class="brand"><b>LARKSPUR</b> <span>Q4</span><small>four-track cassette</small></div>
+    <nav id="tabs" aria-label="Sections">
+      <button type="button" data-tab="mix">Mixer</button>
+      <button type="button" data-tab="tape">Tape</button>
+      <button type="button" data-tab="setup">Setup</button>
+    </nav>
+    <button type="button" id="setupBtn" aria-expanded="false" aria-controls="setup">Rear panel &amp; setup</button>
+    <button type="button" id="power" aria-pressed="false"><span class="lamp green"></span><span>POWER</span></button>
+  </header>
+  <section id="cassette" aria-label="Cassette"><canvas></canvas></section>
+  <section id="display" aria-label="Display"><canvas role="img" aria-label="Meters, tape counter and status"></canvas></section>
+  <section id="mixer" aria-label="Mixer"></section>
+  <section id="trackctl" aria-label="Track record switches and tape speed"></section>
+  <section id="locate" aria-label="Locate, punch and pitch"></section>
+  <section id="transport" aria-label="Transport"></section>
+  <aside id="setup" aria-label="Rear panel and setup"></aside>
+</div>
+<div id="poweron" role="note">Press <b>POWER</b> to switch the machine on.</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="tip" aria-hidden="true"></div>
+<dialog id="dlg"><p id="dlgText"></p><div class="dlgbtns"><button type="button" id="dlgNo">Cancel</button><button type="button" id="dlgYes">OK</button></div></dialog>
+<noscript>This app needs JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
