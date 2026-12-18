@@ -114,7 +114,9 @@ body:not(.on) #power .lamp { animation: beckon 1.6s ease-in-out infinite; }
 .grpbox { display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .recfn { display: flex; justify-content: space-between; gap: 6px; }
 #locate { display: flex; align-items: center; gap: 16px; }
-.btngrid { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px 7px; }
+.btngrid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px 7px; }
+.btngrid .key { padding-left: 2px; padding-right: 2px; }
+.knobrow { flex: none; }
 .knobrow { display: flex; align-items: flex-end; gap: 14px; }
 .tempo { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .bpmbox { display: flex; align-items: baseline; gap: 4px; background: var(--well); border-radius: 5px; padding: 3px 8px; box-shadow: inset 0 1px 4px #000; color: var(--vfd); }
@@ -207,6 +209,13 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
   body[data-tab="setup"] #setup { display: flex; }
   .key { min-height: 56px; }
   #poweron { bottom: calc(env(safe-area-inset-bottom) + 84px); }
+}
+@media (max-width: 410px) {
+  .brand { font-size: 13px; letter-spacing: 0.06em; min-width: 0; overflow: hidden; }
+  #top { gap: 4px; }
+  #tabs { gap: 3px; }
+  #top button { padding: 6px 5px; min-width: 44px; font-size: 11.5px; letter-spacing: 0.04em; }
+  #power { gap: 5px; }
 }
 @media (max-height: 500px) and (pointer: coarse) {
   :root { --fh: 130px; }
