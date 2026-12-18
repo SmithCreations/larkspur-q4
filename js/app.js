@@ -587,4 +587,4 @@ function setTab(t) {
 }
 setTab(S.ui.tab || 'mix');
 requestAnimationFrame(frame);
-window.larkspur = { engine, get session() { return S; } };   // for testing from the console
+window.larkspur = { engine, cassette, get session() { return S; } };   // for testing from the console
