@@ -2,7 +2,7 @@
 
 import { Engine } from './engine.js';
 import { store } from './store.js';
-import { defaultParams, IN_MIC, IN_TAPE, FN_SAFE, NR_OFF, midFreq } from './dsp/machine.js';
+import { defaultParams, IN_MIC, IN_TAPE, FN_DIRECT, FN_SAFE, NR_OFF, midFreq } from './dsp/machine.js';
 import { tapeLength, formatCounter, LEADER, CASSETTES, TAPE_RATE, speedFactor } from './core/tape.js';
 import { h, knob, fader, sw, keyBtn, toast } from './ui/controls.js';
 import { Display } from './ui/display.js';
@@ -95,9 +95,10 @@ function buildMixer() {
   for (let c = 0; c < 4; c++) {
     const ch = S.p.ch[c];
     const K = (prop, label, cls, o) => knob({ label, cls, value: ch[prop], onInput: v => { ch[prop] = v; push(); }, ...o, aria: `Channel ${c + 1} ${o.aria || label}` }).el;
+    inputSw[c] = sw({ label: 'INPUT', aria: `Channel ${c + 1} input`, positions: ['MIC/LINE', 'OFF', 'TAPE'], value: ch.input, onInput: v => { ch.input = v; inputChanged(v); push(); } });
     const knobs = h('div', { class: 'knobs' },
       K('trim', 'TRIM', 'k-trim', { min: 0, max: 1, def: 0.3, fmt: v => '+' + Math.round(v * 40) + ' dB' }),
-      sw({ label: 'INPUT', aria: `Channel ${c + 1} input`, positions: ['MIC/LINE', 'OFF', 'TAPE'], value: ch.input, onInput: v => { ch.input = v; inputChanged(v); push(); } }).el,
+      inputSw[c].el,
       K('hi', 'EQ HIGH', 'k-eq', { min: -1, max: 1, def: 0, detent: 0, fmt: dB(10) }),
       K('midF', 'MID FREQ', 'k-mid', { min: 0, max: 1, def: 0.5, fmt: hz }),
       K('mid', 'MID', 'k-eq', { min: -1, max: 1, def: 0, detent: 0, fmt: dB(12), aria: 'mid gain' }),
@@ -106,6 +107,7 @@ function buildMixer() {
       K('fx2', 'EFF 2 / TAPE CUE', 'k-fx', { min: 0, max: 1, def: 0.7, fmt: ten, aria: 'effect 2 or tape cue' }),
       K('pan', 'PAN', 'k-pan', { min: -1, max: 1, def: 0, detent: 0, fmt: panFmt }));
     const f = fader({ label: String(c + 1), aria: `Channel ${c + 1} fader`, min: 0, max: 10, value: ch.fader, def: 7.5, fmt: v => v.toFixed(1), onInput: v => { ch.fader = v; push(); } });
+    chFader[c] = f;
     const strip = h('div', { class: 'strip' }, knobs, f.el);
     strips.push(strip); mixer.append(strip);
   }
@@ -140,19 +142,42 @@ function inputChanged(v) {
   }
 }
 
-async function armChanged(v) {
+// TRK n on DIRECT records channel n. For the track meter to show the player's level before
+// recording, the source has to be plugged into that channel, the channel has to listen to it
+// (INPUT on MIC/LINE) and its fader has to be up. TAPE or OFF can never feed a DIRECT track,
+// so those two are set for the user; a missing or misplaced microphone is explained.
+function readyChannel(t) {
+  const P = S.p, ch = P.ch[t], n = t + 1;
+  if (P.recFn[t] !== FN_DIRECT || !powered) return;
+  const micHere = engine.mic && P.micCh === t, fileHere = P.fileCh === t;
+  if (!micHere && !fileHere) {
+    toast(engine.mic
+      ? `The microphone is plugged into channel ${P.micCh + 1}, but TRK ${n} records channel ${n}. Move it to channel ${n} in Setup, or record on TRK ${P.micCh + 1}.`
+      : `TRK ${n} records channel ${n}, and nothing is plugged into it yet. Connect the microphone to channel ${n} in Setup, then meter ${n} will show your level.`, 9000);
+    return;
+  }
+  const did = [];
+  if (ch.input !== IN_MIC) { ch.input = IN_MIC; inputSw[t].set(IN_MIC); did.push('INPUT set to MIC/LINE'); }
+  if (ch.fader < 1) { ch.fader = 7.5; chFader[t].set(7.5); did.push('fader raised to 7.5'); }
+  push();
+  toast(`${did.length ? `Channel ${n}: ${did.join(' and ')}. ` : ''}Play or sing now: meter ${n} shows your level before you record. Turn TRIM until it peaks around 0.`, 8000);
+}
+
+const inputSw = [], chFader = [];
+async function armChanged(v, t) {
   if (v === FN_SAFE) return;
+  readyChannel(t);
   if (!store.available) { toast('This browser is not letting the app save audio. Anything you record will be lost when the page closes.', 8000); return; }
   const sp = await store.space();
   if (sp && sp.free < 40e6) toast('Storage is almost full (' + Math.round(sp.free / 1e6) + ' MB left). Free some space before recording, or the take may not be saved.', 9000);
 }
 
-let recKey, playKey, memoKey, clickKey, tempoKnob;
+let recKey, playKey, memoKey, clickKey, tempoKnob, clickVolKnob;
 function buildRecorder() {
   const tc = $('#trackctl'), P = S.p;
   const fnWrap = h('div', { class: 'recfn' });
   for (let t = 0; t < 4; t++)
-    fnWrap.append(sw({ label: 'TRK ' + (t + 1), aria: `Track ${t + 1} record function`, orient: 'v', positions: ['DIRECT', 'SAFE', t & 1 ? 'BUSS R' : 'BUSS L'], value: P.recFn[t], onInput: v => { P.recFn[t] = v; armChanged(v); push(); } }).el);
+    fnWrap.append(sw({ label: 'TRK ' + (t + 1), aria: `Track ${t + 1} record function`, orient: 'v', positions: ['DIRECT', 'SAFE', t & 1 ? 'BUSS R' : 'BUSS L'], value: P.recFn[t], onInput: v => { P.recFn[t] = v; push(); armChanged(v, t); } }).el);
   tc.append(h('div', { class: 'grpbox' }, fnWrap, h('div', { class: 'grp', text: 'RECORD FUNCTION' })),
     sw({ label: 'TAPE SPEED', orient: 'v', positions: ['HIGH', 'NORMAL'], value: P.speed === 'high' ? 0 : 1, onInput: v => {
       P.speed = v ? 'normal' : 'high'; push();
@@ -183,11 +208,15 @@ function buildRecorder() {
     P.bpm = b; push();
     if (ui.bpm) ui.bpm.value = b;
   } });
+  clickVolKnob = knob({ label: 'CLICK VOL', cls: 'k-tempo k-cvol', aria: 'Metronome click volume', min: 0, max: 1, value: P.clickLevel, def: 0.6, fmt: v => Math.round(v * 100) + ' %', onInput: v => {
+    P.clickLevel = v; push();
+    if (ui.clickLevel) ui.clickLevel.value = v;
+  } });
   loc.append(
     h('div', { class: 'btngrid' },
       btn('REHEARSAL', 'rehearsal'), btn('AUTO PUNCH', 'auto'), btn('CLEAR', 'clear'), clickKey.el, btn('COUNTER RESET', 'reset'),
       locBtn(1), locBtn(2), memoKey.el, btn('REPEAT', 'repeat'), btn('RTZ', 'rtz')),
-    h('div', { class: 'knobrow' }, h('div', { class: 'tempo' }, h('div', { class: 'bpmbox' }, tempoRead, h('span', { text: 'BPM' })), tempoKnob.el),
+    h('div', { class: 'knobrow' }, clickVolKnob.el, h('div', { class: 'tempo' }, h('div', { class: 'bpmbox' }, tempoRead, h('span', { text: 'BPM' })), tempoKnob.el),
     knob({ label: 'PITCH CONTROL', cls: 'k-pitch', min: -1, max: 1, value: P.pitch, def: 0, detent: 0, fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v * 12).toFixed(1) + ' %', onInput: v => { P.pitch = v; push(); } }).el));
 
   const tr = $('#transport');
@@ -206,7 +235,10 @@ function buildSetup() {
   const P = S.p;
   const opt = (v, t, sel) => h('option', { value: v, text: t, selected: sel });
   const chOpts = cur => [1, 2, 3, 4].map(n => opt(n - 1, 'Channel ' + n, n - 1 === cur));
-  ui.micCh = h('select', { id: 'micCh', onchange: () => { micChoice = +ui.micCh.value; if (engine.mic) { P.micCh = micChoice; push(); } } }, chOpts(micChoice));
+  ui.micCh = h('select', { id: 'micCh', onchange: () => { micChoice = +ui.micCh.value; if (engine.mic) { P.micCh = micChoice; push(); readyChannel(micChoice); } } }, chOpts(micChoice));
+  ui.micBar = h('i');
+  ui.micLevel = h('div', { class: 'miclevel', id: 'micLevel', hidden: true, role: 'img', 'aria-label': 'Microphone signal level' }, ui.micBar);
+  ui.micLevelNote = h('p', { class: 'note', id: 'micLevelNote', hidden: true, text: 'This bar shows the raw microphone signal, before any channel settings. If it moves when you make a sound, the microphone is working.' });
   ui.micDev = h('select', { id: 'micDev', hidden: true, onchange: () => connectMic(ui.micDev.value) });
   ui.micBtn = h('button', { type: 'button', id: 'micBtn', text: 'Connect microphone', onclick: () => (engine.mic ? disconnectMic() : connectMic()) });
   ui.micInfo = h('p', { class: 'note', id: 'micInfo', text: 'No microphone connected.' });
@@ -229,7 +261,7 @@ function buildSetup() {
     P.bpm = b; push();
     document.querySelector('.bpmread').textContent = b;
   } });
-  ui.clickLevel = h('input', { type: 'range', id: 'clickLevel', min: 0, max: 1, step: 0.05, value: P.clickLevel, oninput: () => { P.clickLevel = +ui.clickLevel.value; push(); } });
+  ui.clickLevel = h('input', { type: 'range', id: 'clickLevel', min: 0, max: 1, step: 0.05, value: P.clickLevel, oninput: () => { P.clickLevel = +ui.clickLevel.value; clickVolKnob.set(P.clickLevel); push(); } });
   ui.clickBeats = h('select', { id: 'clickBeats', onchange: () => { P.clickBeats = +ui.clickBeats.value; push(); } },
     [[0, 'No accent'], [2, 'Every 2 beats'], [3, 'Every 3 beats'], [4, 'Every 4 beats'], [6, 'Every 6 beats']].map(([v, t]) => opt(v, t, v === P.clickBeats)));
   const field = (label, control, id) => h('label', { class: 'field', for: id || control.id }, h('span', { text: label }), control);
@@ -237,7 +269,7 @@ function buildSetup() {
   $('#setup').append(
     h('h2', { text: 'Rear panel and setup' }),
     h('section', {}, h('h3', { text: 'Inputs' }),
-      field('Microphone plugged into', ui.micCh), ui.micBtn, ui.micDev, ui.micInfo,
+      field('Microphone plugged into', ui.micCh), ui.micBtn, ui.micDev, ui.micInfo, ui.micLevel, ui.micLevelNote,
       field('Audio file plugged into', ui.fileCh), field('Choose audio file', ui.file), ui.fileOut, ui.fileInfo,
       h('p', { class: 'note', text: 'A plugged-in file plays from its beginning each time the tape starts. Set the channel to MIC/LINE to hear or record it.' })),
     h('section', {}, h('h3', { text: 'Metronome' }),
@@ -310,6 +342,7 @@ async function connectMic(deviceId) {
     const m = await engine.plugMic(deviceId);
     S.p.micCh = micChoice;
     push();
+    readyChannel(micChoice);
     ui.micBtn.textContent = 'Disconnect microphone';
     ui.micInfo.textContent = `Connected: ${m.label}. Wear headphones before switching the channel to MIC/LINE.`;
     const devs = await engine.microphones();
@@ -528,7 +561,7 @@ let recHeldKb = false;
 const display = new Display($('#display canvas'));
 const cassette = new Cassette($('#cassette canvas'));
 const idle = { memo1: false, memo2: false, repeat: 'off', rhsl: 'off', start: false, in: false, out: false, auto: 'off', recLed: 'off', play: false, trk: ['off', 'off', 'off', 'off'] };
-let lastFrame = performance.now(), lastSave = 0, lastBeat = -1, beatAt = 0;
+let lastFrame = performance.now(), lastSave = 0, lastBeat = -1, beatAt = 0, micShown = 0;
 
 function modeStatus(s) {
   const I = s.ind;
@@ -552,6 +585,13 @@ function frame(now) {
     display.draw({ power: true, meters: [...s.mt, ...s.mm], trk: s.ind.trk, counter: cnt, ind: s.ind, status: now < statusUntil ? statusText : modeStatus(s), nr: S.p.nr !== NR_OFF, speed: s.speed }, now);
     cassette.draw(s.pos / s.len, s.vel, dt, { title: 'LARKSPUR', type: TYPE_NAMES[S.tape.type] + '  TYPE II' });
     playKey.lamp.classList.toggle('on', s.ind.play);
+    const micOn = !!engine.mic;
+    if (ui.micLevel.hidden === micOn) { ui.micLevel.hidden = ui.micLevelNote.hidden = !micOn; micShown = 0; }
+    if (micOn) {
+      const dbFs = 20 * Math.log10(Math.max(s.mic || 0, 1e-4));           // -80 .. 0
+      micShown = Math.max(Math.min(1, Math.max(0, (dbFs + 60) / 60)), micShown - dt * 1.5);
+      ui.micBar.style.width = (micShown * 100).toFixed(1) + '%';
+    }
     // CLICK lamp: steady when on and stopped, a flash on each beat while the tape rolls.
     if (s.beat !== lastBeat) { lastBeat = s.beat; beatAt = now; }
     clickKey.lamp.classList.toggle('on', S.p.clickOn && (s.beat < 0 || now - beatAt < 90));
