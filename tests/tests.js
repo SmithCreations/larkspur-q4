@@ -288,6 +288,21 @@ test('power off is silent', () => {
   const o = new Float32Array(128).fill(1); m.process(null, o, o, 128); eq(o[5], 0);
 });
 
+test('an armed track meter shows the input before recording, with the tape stopped', () => {
+  const [m, p] = machine();
+  p.ch[0].input = IN_MIC; p.ch[0].trim = 0; p.ch[0].fader = 7.5; p.micCh = 0; m.setParams(p);
+  run(m, 0.3, sine(440, 0.2)); let s = m.snapshot();
+  ok(s.mic > 0.15, 'the raw microphone level is reported: ' + s.mic);
+  ok(s.mt[0] < 0.001, 'track 1 on SAFE shows the (silent) tape, not the input');
+  p.recFn[0] = FN_DIRECT; m.setParams(p);
+  run(m, 0.3, sine(440, 0.2)); s = m.snapshot();
+  eq(s.mode, 'stop'); near(s.mt[0], 0.2, 0.03, 'meter 1 follows the input while stopped');
+  ok(s.mt[1] < 0.001, 'other meters stay quiet'); eq(m.tape.dirty.size, 0, 'nothing is written');
+  p.ch[0].input = IN_TAPE; m.setParams(p);
+  run(m, 0.3, sine(440, 0.2)); s = m.snapshot();
+  ok(s.mt[0] < 0.001 && s.mic > 0.15, 'with the channel on TAPE the meter is dead even though the microphone is live');
+});
+
 // ---- metronome
 function clickTimes(m, seconds) {
   // Listen to the headphone output and return the time of each click onset, in seconds.
