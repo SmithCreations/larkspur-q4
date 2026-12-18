@@ -109,6 +109,7 @@ export class Machine {
     this.events = [];
     this.cal = null;
     this.anyWriting = false;
+    this.micPk = 0;             // raw input peak since the last snapshot
     this.beat = -1; this.ckN = -1; this.ckW = 0; this.ckA = 0;   // metronome: last beat seen, click sample counter, pitch, loudness
     this.kG =1 - Math.exp(-1 / (0.01 * sr));
     this.kPlay = 1 - Math.exp(-1 / (0.04 * sr));
@@ -293,6 +294,8 @@ export class Machine {
 
       // ---- input channels and the stereo buss
       const m = inp ? inp[i] : 0;
+      const am = m < 0 ? -m : m;
+      if (am > this.micPk) this.micPk = am;
       let fs = 0;
       if (file && rollingNow && this.fileIdx < file.length) fs = file[this.fileIdx++];
       let bL = 0, bR = 0, f1 = 0, f2 = 0;
@@ -404,9 +407,9 @@ export class Machine {
       counter: counterAt(T.pos, T.zero),
       memo: T.memo.map(m => (m === null ? null : counterAt(m, T.zero))),
       ind: T.indicators(), mt: Array.from(this.mt), mm: Array.from(this.mm),
-      speed: this.speed, writing: this.anyWriting, beat: this.beat, ev: this.events.concat(T.events),
+      speed: this.speed, writing: this.anyWriting, beat: this.beat, mic: this.micPk, ev: this.events.concat(T.events),
     };
-    this.mt.fill(0); this.mm.fill(0);
+    this.mt.fill(0); this.mm.fill(0); this.micPk = 0;
     this.events.length = 0; T.events.length = 0;
     return s;
   }
