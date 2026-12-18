@@ -122,6 +122,7 @@ body:not(.on) #power .lamp { animation: beckon 1.6s ease-in-out infinite; }
 .bpmbox { display: flex; align-items: baseline; gap: 4px; background: var(--well); border-radius: 5px; padding: 3px 8px; box-shadow: inset 0 1px 4px #000; color: var(--vfd); }
 .bpmread { font: 700 17px ui-monospace, Menlo, Consolas, monospace; min-width: 3ch; text-align: right; text-shadow: 0 0 6px var(--vfd); }
 .bpmbox span { font: 9px var(--legend-font); letter-spacing: 0.1em; opacity: 0.8; }
+.k-tempo.k-cvol { --k: 36px; } .k-tempo.k-cvol .cap { background: var(--pan); } .k-cvol .cap::after { background: var(--go); }
 .k-tempo { --k: 44px; } .k-tempo .cap { background: var(--go); }
 #transport { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; align-self: end; }
 
@@ -134,6 +135,9 @@ body.setup-open #setup { transform: none; visibility: visible; }
 #setup button, #setup select, #setup input[type="file"], #setup input[type="number"] { background: var(--body); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; min-height: 44px; font-size: 16px; max-width: 100%; }
 #setup button { cursor: pointer; }
 #setup button:disabled { opacity: 0.45; cursor: default; }
+.miclevel { width: 100%; max-width: 320px; height: 14px; background: var(--well); border-radius: 4px; box-shadow: inset 0 1px 3px #000; overflow: hidden; }
+.miclevel[hidden] { display: none; }
+.miclevel i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--vfd) 0 78%, var(--accent) 78% 92%, var(--rec) 92%); background-size: 320px 100%; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; max-width: 100%; }
 .check { display: flex; gap: 8px; align-items: center; min-height: 44px; }
 .check input { width: 20px; height: 20px; }
@@ -204,7 +208,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
   .btngrid { gap: 12px 6px; flex: none; }
   .k-pitch { --k: 72px; }
   .k-tempo { --k: 56px; }
-  .knobrow { justify-content: center; gap: 36px; }
+  .k-tempo.k-cvol { --k: 48px; }
+  .knobrow { justify-content: center; gap: 26px; }
   #setup { position: static; transform: none; visibility: visible; width: auto; border: 0; background: rgba(0, 0, 0, 0.14); border-radius: 12px; padding: 12px; transition: none; }
   body[data-tab="setup"] #setup { display: flex; }
   .key { min-height: 56px; }
